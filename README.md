@@ -172,6 +172,12 @@ trust, and revoke a batch as soon as you no longer want it used.
 | `410` on a link | the batch expired, or the file is gone (a rename is followed; a deletion is not) |
 | `429` on a link | the user's quota is reached for the current window |
 
+## More Jellyfin projects
+
+I also make [JellyFlare](https://github.com/MorganKryze/JellyFlare): announcements where your users will actually see
+them, a customisable banner at the top of Jellyfin with rotating messages, scheduling and links. It installs from its
+own catalog, on Jellyfin 10.11 and 12 too.
+
 ## Project status
 
 JellyLinks is maintained and runs on its author's own server. It is tested on Jellyfin 10.11.11 and 12.4 with the
