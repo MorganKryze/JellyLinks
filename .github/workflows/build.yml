@@ -18,7 +18,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: "9.0.x"
+          dotnet-version: |
+            9.0.x
+            10.0.x
       - name: Server tests
         run: dotnet test --configuration Release
       - name: Client tests
@@ -40,31 +42,39 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          dotnet-version: "9.0.x"
+          dotnet-version: |
+            9.0.x
+            10.0.x
       - name: Package
         id: package
         run: scripts/package.sh "${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - name: Upload release asset
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF_NAME}" dist/Jellyfin.Plugin.JellyLinks.zip --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" dist/Jellyfin.Plugin.JellyLinks_10.11.zip dist/Jellyfin.Plugin.JellyLinks_12.zip --clobber
       - name: Update manifest
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.package.outputs.version }}
-          CHECKSUM: ${{ steps.package.outputs.checksum }}
+          CHECKSUM_10_11: ${{ steps.package.outputs.checksum_10_11 }}
+          CHECKSUM_12: ${{ steps.package.outputs.checksum_12 }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%S)"
-          SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Jellyfin.Plugin.JellyLinks.zip"
+          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           CHANGELOG="$(gh release view "${TAG}" --json body -q '.body | gsub("\r"; "") | gsub("\n"; "\r\n")' 2>/dev/null || true)"
           if [ -z "$CHANGELOG" ]; then
             CHANGELOG="See https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
           fi
           git fetch origin main
           git checkout main
-          jq --arg ver "$VERSION" --arg chk "$CHECKSUM" --arg ts "$TIMESTAMP" --arg url "$SOURCE_URL" --arg log "$CHANGELOG" \
-            'if any(.[0].versions[]; .version == $ver) then . else .[0].versions = ([{ version: $ver, checksum: $chk, changelog: $log, targetAbi: "10.11.10.0", sourceUrl: $url, timestamp: $ts }] + .[0].versions) end' \
+          # Same version twice, Jellyfin 12 first: a 12 server keeps the first compatible entry of a version,
+          # a 10.11 server drops the 12.0.0.0 one (targetAbi above its own version).
+          jq --arg ver "$VERSION" --arg c11 "$CHECKSUM_10_11" --arg c12 "$CHECKSUM_12" --arg ts "$TIMESTAMP" --arg url "$BASE_URL" --arg log "$CHANGELOG" \
+            'if any(.[0].versions[]; .version == $ver) then . else .[0].versions = ([
+              { version: $ver, checksum: $c12, changelog: $log, targetAbi: "12.0.0.0", sourceUrl: ($url + "/Jellyfin.Plugin.JellyLinks_12.zip"), timestamp: $ts },
+              { version: $ver, checksum: $c11, changelog: $log, targetAbi: "10.11.10.0", sourceUrl: ($url + "/Jellyfin.Plugin.JellyLinks_10.11.zip"), timestamp: $ts }
+            ] + .[0].versions) end' \
             manifest.json > manifest.tmp && mv manifest.tmp manifest.json
           if git diff --quiet -- manifest.json; then
             echo "manifest already up to date for ${TAG}"

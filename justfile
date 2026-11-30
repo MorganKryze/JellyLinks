@@ -1,4 +1,6 @@
-dll := "Jellyfin.Plugin.JellyLinks/bin/Release/net9.0/Jellyfin.Plugin.JellyLinks.dll"
+# One build, two DLLs (needs the .NET 10 SDK): net9.0 for Jellyfin 10.11, net10.0 for Jellyfin 12
+dll10 := "Jellyfin.Plugin.JellyLinks/bin/Release/net9.0/Jellyfin.Plugin.JellyLinks.dll"
+dll12 := "Jellyfin.Plugin.JellyLinks/bin/Release/net10.0/Jellyfin.Plugin.JellyLinks.dll"
 
 # List recipes
 default:
@@ -18,7 +20,7 @@ v10: build
 	mkdir -p docker/v10-config/plugins/JellyLinks
 	mkdir -p docker/media
 	mkdir -p docker/shows
-	cp {{dll}} docker/v10-config/plugins/JellyLinks/
+	cp {{dll10}} docker/v10-config/plugins/JellyLinks/
 	docker compose -f docker/compose.v10.yml up -d --force-recreate
 
 # Build, deploy to v12, and start
@@ -26,7 +28,7 @@ v12: build
 	mkdir -p docker/v12-config/plugins/JellyLinks
 	mkdir -p docker/media
 	mkdir -p docker/shows
-	cp {{dll}} docker/v12-config/plugins/JellyLinks/
+	cp {{dll12}} docker/v12-config/plugins/JellyLinks/
 	docker compose -f docker/compose.v12.yml up -d --force-recreate
 
 # Stop all containers
@@ -52,7 +54,7 @@ jsinjector v:
 	curl -sfL -o "$dir/jsi.zip" "https://github.com/n00bcodr/Jellyfin-JavaScript-Injector/releases/download/4.0.0.0/Jellyfin.Plugin.JavaScriptInjector_${abi}.zip"
 	unzip -qo "$dir/jsi.zip" -d "$dir" && rm "$dir/jsi.zip"
 
-# Build the release ZIP locally (same script as the CI)
+# Build the two release ZIPs locally (same script as the CI)
 package version:
 	scripts/package.sh {{version}}
 

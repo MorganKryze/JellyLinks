@@ -1,6 +1,6 @@
 # JellyLinks - A Jellyfin Plugin
 
-![Jellyfin](https://img.shields.io/badge/Jellyfin-10.11.10%20%7C%2012.0-00a4dc?logo=jellyfin&logoColor=white) ![Client](https://img.shields.io/badge/compatibility-web%20clients%20only-4A90D9?logo=javascript&logoColor=white) ![Issues](https://img.shields.io/github/issues/MorganKryze/JellyLinks?logo=github&logoColor=white) ![Version](https://img.shields.io/github/v/release/MorganKryze/JellyLinks?logo=semantic-release&logoColor=white&label=version&color=AA5CC3) ![Last Commit](https://img.shields.io/github/last-commit/MorganKryze/JellyLinks/main?logo=github&logoColor=white&label=Last%20Updated&color=AA5CC3&cacheSeconds=3600) ![Build](https://img.shields.io/github/actions/workflow/status/MorganKryze/JellyLinks/build.yml?branch=main&logo=githubactions&logoColor=white&label=build) ![License](https://img.shields.io/github/license/MorganKryze/JellyLinks?logoColor=white)
+![Jellyfin](https://img.shields.io/badge/Jellyfin-10.11.10%2B%20%7C%2012-00a4dc?logo=jellyfin&logoColor=white) ![Client](https://img.shields.io/badge/compatibility-web%20clients%20only-4A90D9?logo=javascript&logoColor=white) ![Issues](https://img.shields.io/github/issues/MorganKryze/JellyLinks?logo=github&logoColor=white) ![Version](https://img.shields.io/github/v/release/MorganKryze/JellyLinks?logo=semantic-release&logoColor=white&label=version&color=AA5CC3) ![Last Commit](https://img.shields.io/github/last-commit/MorganKryze/JellyLinks/main?logo=github&logoColor=white&label=Last%20Updated&color=AA5CC3&cacheSeconds=3600) ![Build](https://img.shields.io/github/actions/workflow/status/MorganKryze/JellyLinks/build.yml?branch=main&logo=githubactions&logoColor=white&label=build) ![License](https://img.shields.io/github/license/MorganKryze/JellyLinks?logoColor=white)
 
 ![JellyLinks](./assets/banner.png)
 
@@ -31,7 +31,7 @@ JellyLinks never downloads anything itself and never transcodes: it serves your 
 
 ## Prerequisites
 
-1. **Jellyfin 10.11.10+ or 12.0.**
+1. **Jellyfin 10.11.10+ or 12.** The catalog holds one build for each; your server picks its own.
 2. **[JavaScript Injector](https://github.com/n00bcodr/Jellyfin-JavaScript-Injector) 4.0+**: it delivers Download links
    and My links to the web interface. JellyLinks registers its script by itself; there is nothing to paste. Add the
    repository matching your server in **Dashboard → Plugins → Repositories**:
@@ -174,7 +174,7 @@ trust, and revoke a batch as soon as you no longer want it used.
 
 ## Project status
 
-JellyLinks is maintained and runs on its author's own server. It is tested on Jellyfin 10.11.10 and 12.0 with the
+JellyLinks is maintained and runs on its author's own server. It is tested on Jellyfin 10.11.11 and 12.4 with the
 web client, behind a reverse proxy, with JDownloader.
 
 ## Development
@@ -185,8 +185,10 @@ just v10           # build and run Jellyfin 10.11.10 on http://localhost:8098
 just v12           # same with Jellyfin 12.0 on http://localhost:8097
 just jsinjector v10
 just brand         # rebuild the logo and images from assets/brand/
-just package 0.3.0 # the release ZIP, as the CI builds it
+just package 0.3.1 # the two release ZIPs (10.11 and 12), as the CI builds them
 ```
+
+Building needs the .NET 10 SDK: one build makes the Jellyfin 10.11 DLL (`net9.0`) and the Jellyfin 12 DLL (`net10.0`).
 
 `just brand` needs python3 and rsvg-convert (librsvg).
 
