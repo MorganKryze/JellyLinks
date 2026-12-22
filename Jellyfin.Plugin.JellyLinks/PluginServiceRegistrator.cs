@@ -32,6 +32,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         services.AddSingleton<ILibraryGateway, JellyfinLibraryGateway>();
         services.AddSingleton<IActivitySink, JellyfinActivitySink>();
         services.AddSingleton<Notifier>();
+        services.AddSingleton<CompletionNotice>();
         services.AddSingleton<QuotaService>();
         services.AddSingleton<MaintenanceRunner>();
         services.AddSingleton<SessionTracker>();

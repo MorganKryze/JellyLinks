@@ -298,4 +298,16 @@ public class LinkStoreTests
         Assert.True(t.Store.RecordProgress(s, link.Size, User, 1, 500).LinkDone);
         Assert.Equal(SessionStatuses.Complete, t.Store.GetSession(sid)!.Status);
     }
+
+    [Fact]
+    public void V4_indexes_sessions_by_last_request()
+    {
+        using var t = new TempStore(schema: 3);
+        t.Store.Migrate();
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={t.DbPath}");
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'ix_sessions_last'";
+        Assert.Equal(1L, (long)cmd.ExecuteScalar()!);
+    }
 }

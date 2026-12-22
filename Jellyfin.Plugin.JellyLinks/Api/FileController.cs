@@ -1,6 +1,5 @@
 using System.Globalization;
 using Jellyfin.Plugin.JellyLinks.Data;
-using Jellyfin.Plugin.JellyLinks.I18n;
 using Jellyfin.Plugin.JellyLinks.Notify;
 using Jellyfin.Plugin.JellyLinks.Policy;
 using Jellyfin.Plugin.JellyLinks.Serving;
@@ -21,20 +20,13 @@ public sealed class FileController : ControllerBase
 
     private readonly FileGate _gate;
     private readonly SessionTracker _tracker;
-    private readonly LinkStore _store;
-    private readonly Notifier _notifier;
-    private readonly Library.ILibraryGateway _library;
-    private readonly ServerLanguage _language;
+    private readonly CompletionNotice _completion;
 
-    public FileController(FileGate gate, SessionTracker tracker, LinkStore store, Notifier notifier, Library.ILibraryGateway library,
-                          ServerLanguage language)
+    public FileController(FileGate gate, SessionTracker tracker, CompletionNotice completion)
     {
         _gate = gate;
         _tracker = tracker;
-        _store = store;
-        _notifier = notifier;
-        _library = library;
-        _language = language;
+        _completion = completion;
     }
 
     [HttpGet("{token}/{name}")]
@@ -120,16 +112,21 @@ public sealed class FileController : ControllerBase
         var completed = false;
 
         file!.Seek(range.Start, SeekOrigin.Begin);
-        await CountingCopy.CopyAsync(file, Response.Body, length, FlushEvery, chunk =>
+        try
         {
-            completed |= _tracker.Record(ref session.Value, link, batch.UserId, cursor, chunk);
-            cursor += chunk;
-        }, HttpContext.RequestAborted).ConfigureAwait(false);
-
-        if (completed && !batch.CompletedNotified && _store.AllLinksComplete(batch.Id) && _store.MarkCompletedNotified(batch.Id))
+            await CountingCopy.CopyAsync(file, Response.Body, length, FlushEvery, chunk =>
+            {
+                completed |= _tracker.Record(ref session.Value, link, batch.UserId, cursor, chunk);
+                cursor += chunk;
+            }, HttpContext.RequestAborted).ConfigureAwait(false);
+        }
+        finally
         {
-            await _notifier.PublishAsync(new LinkEvent(EventKind.BatchCompleted, batch.UserId, _library.UserName(batch.UserId),
-                BatchScope.Now(batch, _language.Current), batch.Id, Msg.Of("completed", ("n", _store.GetLinks(batch.Id).Count)))).ConfigureAwait(false);
+            // The last byte may be counted just before the connection breaks: announce the batch anyway.
+            if (completed)
+            {
+                await _completion.SendIfDueAsync(batch.Id).ConfigureAwait(false);
+            }
         }
     }
 }

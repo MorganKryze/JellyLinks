@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.JellyLinks.Data;
 /// <summary>The plugin's own SQLite database. Never jellyfin.db.</summary>
 public sealed partial class LinkStore
 {
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
     private readonly string _connectionString;
 
     public LinkStore(string dbPath)
@@ -71,7 +71,7 @@ public sealed partial class LinkStore
         }
     }
 
-    private static readonly string[] Steps = { V1, V2, V3 };
+    private static readonly string[] Steps = { V1, V2, V3, V4 };
 
     private const string V1 = """
         CREATE TABLE batches (
@@ -155,6 +155,11 @@ public sealed partial class LinkStore
     // v3: what a batch holds, as data (its title is rendered in each reader's language).
     private const string V3 = """
         ALTER TABLE batches ADD COLUMN scope TEXT;
+        """;
+
+    // Maintenance and the activity views select sessions by their last request.
+    private const string V4 = """
+        CREATE INDEX ix_sessions_last ON sessions(last_at);
         """;
 
     public long CreateBatch(Guid userId, long createdAt, long expiresAt, string label, Selection selection, IReadOnlyList<LinkRecord> links,
@@ -288,6 +293,15 @@ public sealed partial class LinkStore
         tx.Commit();
         return new IpAdmission(true, count + 1, false);
     }
+
+    /// <summary>Batches fully received, not yet announced, with a download active since <paramref name="since"/>.</summary>
+    public IReadOnlyList<long> PendingCompletionNotices(long since) =>
+        Query("""
+            SELECT b.id FROM batches b
+            WHERE b.completed_notified = 0
+              AND NOT EXISTS (SELECT 1 FROM links l WHERE l.batch_id = b.id AND l.complete = 0)
+              AND EXISTS (SELECT 1 FROM links l JOIN sessions s ON s.link_id = l.id WHERE l.batch_id = b.id AND s.last_at >= $t)
+            """, r => r.GetInt64(0), ("$t", since));
 
     public bool AllLinksComplete(long batchId) =>
         Convert.ToInt64(Scalar("SELECT NOT EXISTS (SELECT 1 FROM links WHERE batch_id = $b AND complete = 0);", ("$b", batchId)),
