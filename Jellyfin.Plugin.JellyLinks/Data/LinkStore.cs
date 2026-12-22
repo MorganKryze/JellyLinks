@@ -262,10 +262,6 @@ public sealed partial class LinkStore
             ("$b", s.BytesSent), ("$r", s.Ranges), ("$s", s.Status), ("$n", s.NewIp ? 1 : 0))!;
     }
 
-    public void UpdateSession(SessionRecord s) =>
-        Exec("UPDATE sessions SET last_at = $la, bytes_sent = $b, ranges = $r, status = $s WHERE id = $id",
-            ("$la", s.LastAt), ("$b", s.BytesSent), ("$r", s.Ranges), ("$s", s.Status), ("$id", s.Id));
-
     /// <summary>
     /// Records an address for a batch, atomically: known → nothing; new and within the limit → recorded;
     /// new past the limit (when limit &gt; 0) → nothing recorded, OverLimit. Distinct counts this address.
@@ -306,6 +302,39 @@ public sealed partial class LinkStore
     {
         using var c = Open();
         using var tx = c.BeginTransaction(deferred: false);
+        var done = AddCoverage(c, tx, linkId, spans, size);
+        tx.Commit();
+        return done;
+    }
+
+    /// <summary>
+    /// One served chunk, in one transaction: the session's ranges go into the link's coverage, the session is saved
+    /// (complete when it covers the file or finishes the link) and the user's usage grows. LinkDone is true once: when the link becomes complete.
+    /// </summary>
+    public (bool LinkDone, SessionRecord Saved) RecordProgress(SessionRecord session, long size, Guid userId, long day, long bytes)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction(deferred: false);
+        var ranges = ByteRanges.Parse(session.Ranges);
+        var linkDone = AddCoverage(c, tx, session.LinkId, ranges, size);
+        var complete = session.Status == SessionStatuses.Complete || linkDone || ByteRanges.Covers(ranges, size);
+        var saved = session with { Status = complete ? SessionStatuses.Complete : SessionStatuses.InProgress };
+        Exec(c, "UPDATE sessions SET last_at = $la, bytes_sent = $b, ranges = $r, status = $s WHERE id = $id", tx,
+            ("$la", saved.LastAt), ("$b", saved.BytesSent), ("$r", saved.Ranges), ("$s", saved.Status), ("$id", saved.Id));
+        if (bytes > 0)
+        {
+            Exec(c, """
+                INSERT INTO usage (user_id, day, bytes) VALUES ($u, $d, $b)
+                ON CONFLICT (user_id, day) DO UPDATE SET bytes = bytes + excluded.bytes;
+                """, tx, ("$u", userId.ToString()), ("$d", day), ("$b", bytes));
+        }
+
+        tx.Commit();
+        return (linkDone, saved);
+    }
+
+    private bool AddCoverage(SqliteConnection c, SqliteTransaction tx, long linkId, IReadOnlyList<(long Start, long End)> spans, long size)
+    {
         string covered;
         bool was;
         using (var read = Command(c, "SELECT covered, complete FROM links WHERE id = $id", tx, new (string Name, object Value)[] { ("$id", linkId) }))
@@ -329,7 +358,6 @@ public sealed partial class LinkStore
         var now = was || ByteRanges.Covers(ranges, size);
         Exec(c, "UPDATE links SET covered = $c, complete = $k WHERE id = $id", tx,
             ("$c", ByteRanges.Serialize(ranges)), ("$k", now ? 1 : 0), ("$id", linkId));
-        tx.Commit();
         return now && !was;
     }
 

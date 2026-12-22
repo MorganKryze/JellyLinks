@@ -51,4 +51,9 @@ public class StringsTests
         culture = "fr-FR";
         Assert.Equal("fr", lang.Current);
     }
+
+    [Fact]
+    public void A_value_that_looks_like_a_placeholder_is_left_as_is() =>
+        Assert.Equal("Created {expires} · expires Dec 7",
+            Strings.T("en", "mine.meta", new Dictionary<string, string> { ["created"] = "{expires}", ["expires"] = "Dec 7" }));
 }

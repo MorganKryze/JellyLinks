@@ -265,4 +265,37 @@ public class LinkStoreTests
             new[] { TempStore.Video(Guid.NewGuid(), "s.mkv", 10) }, scope);
         Assert.Single(t.Store.SearchBatches(new BatchQuery("sever", null, null, null, null), 150));
     }
+
+    [Fact]
+    public void Progress_writes_the_link_the_session_and_the_usage_together()
+    {
+        using var t = new TempStore();
+        var id = t.Store.CreateBatch(User, 100, 200, "x", TempStore.AnySelection(Item), new[] { TempStore.Video(Item, "a.mkv", 1000) });
+        var link = t.Store.GetLinks(id)[0];
+        var sid = t.Store.InsertSession(new SessionRecord(0, link.Id, "1.1.1.1", "jd", 100, 100, 0, "", SessionStatuses.InProgress, true));
+        var s = t.Store.GetSession(sid)! with { LastAt = 150, BytesSent = 1000, Ranges = "0-999" };
+
+        Assert.True(t.Store.RecordProgress(s, link.Size, User, 1, 1000).LinkDone);
+        Assert.False(t.Store.RecordProgress(s, link.Size, User, 1, 0).LinkDone); // complete only once
+
+        Assert.True(t.Store.GetLink(link.Id)!.Complete);
+        var stored = t.Store.GetSession(sid)!;
+        Assert.Equal(SessionStatuses.Complete, stored.Status);
+        Assert.Equal(1000, stored.BytesSent);
+        Assert.Equal(1000, t.Store.GetUsageSince(User, 0));
+    }
+
+    [Fact]
+    public void Progress_marks_the_session_complete_when_its_bytes_finish_the_link()
+    {
+        using var t = new TempStore();
+        var id = t.Store.CreateBatch(User, 100, 200, "x", TempStore.AnySelection(Item), new[] { TempStore.Video(Item, "a.mkv", 1000) });
+        var link = t.Store.GetLinks(id)[0];
+        t.Store.AddCoverage(link.Id, 0, 499, 1000); // first half from another address
+        var sid = t.Store.InsertSession(new SessionRecord(0, link.Id, "2.2.2.2", "jd", 100, 100, 0, "", SessionStatuses.InProgress, true));
+        var s = t.Store.GetSession(sid)! with { LastAt = 150, BytesSent = 500, Ranges = "500-999" };
+
+        Assert.True(t.Store.RecordProgress(s, link.Size, User, 1, 500).LinkDone);
+        Assert.Equal(SessionStatuses.Complete, t.Store.GetSession(sid)!.Status);
+    }
 }

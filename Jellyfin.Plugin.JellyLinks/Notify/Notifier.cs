@@ -61,9 +61,10 @@ public sealed class Notifier
             return;
         }
 
+        var lang = Language();
         try
         {
-            await _sink.WriteAsync(e, _language.Current).ConfigureAwait(false);
+            await _sink.WriteAsync(e, lang).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -71,13 +72,27 @@ public sealed class Notifier
         }
 
         // fire-and-forget: a slow webhook must never delay a download
-        _ = SendWebhookAsync(e, _language.Current);
+        _ = SendWebhookAsync(e, lang);
+    }
+
+    /// <summary>The server's display language; English when it cannot be read, so an alert is never lost to it.</summary>
+    private string Language()
+    {
+        try
+        {
+            return _language.Current;
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "[JellyLinks] could not read the server language: alerts are written in English");
+            return "en";
+        }
     }
 
     /// <summary>Sends a sample alert with the given address and format, and says what happened (the "test" button).</summary>
     public async Task<(bool Ok, Msg Result)> TestWebhookAsync(string url, string format)
     {
-        var lang = _language.Current;
+        var lang = Language();
         var probe = new PluginConfiguration { WebhookUrl = url, WebhookFormat = format, NotifyBatchBlocked = true };
         var e = new LinkEvent(EventKind.BatchBlocked, Guid.Empty, "test", Strings.T(lang, "hook.testLabel"), 0, Msg.Of("hook_test"));
         try

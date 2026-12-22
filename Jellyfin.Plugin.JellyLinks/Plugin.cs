@@ -26,7 +26,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         DatabasePath = Path.Combine(DataFolderPath, "jellylinks.db");
 
         // The key lives in its own file; an older configuration's secret is imported once, then cleared.
-        SigningKey = new SigningKey(Path.Combine(DataFolderPath, "signing.key"), Configuration.SigningSecret);
+        SigningKey = new SigningKey(Path.Combine(DataFolderPath, "signing.key"), Configuration.SigningSecret, log);
         if (!string.IsNullOrEmpty(Configuration.SigningSecret))
         {
             Configuration.SigningSecret = string.Empty;

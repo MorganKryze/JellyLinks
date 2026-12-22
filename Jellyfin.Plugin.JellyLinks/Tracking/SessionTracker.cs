@@ -48,20 +48,9 @@ public sealed class SessionTracker
             var now = Now;
             var stored = _store.GetSession(session.Id) ?? session;
             var ranges = ByteRanges.Add(ByteRanges.Parse(stored.Ranges), start, start + bytes - 1);
+            var next = stored with { LastAt = now, BytesSent = stored.BytesSent + bytes, Ranges = ByteRanges.Serialize(ranges) };
             // "terminé" is decided per link, across every session (a resume from another address counts).
-            var linkDone = _store.AddCoverage(link.Id, ranges, link.Size);
-            var isComplete = stored.Status == SessionStatuses.Complete || linkDone || ByteRanges.Covers(ranges, link.Size);
-
-            session = stored with
-            {
-                LastAt = now,
-                BytesSent = stored.BytesSent + bytes,
-                Ranges = ByteRanges.Serialize(ranges),
-                Status = isComplete ? SessionStatuses.Complete : SessionStatuses.InProgress,
-            };
-            _store.UpdateSession(session);
-            _store.AddUsage(userId, now / 86_400, bytes);
-
+            (var linkDone, session) = _store.RecordProgress(next, link.Size, userId, now / 86_400, bytes);
             return linkDone;
         }
     }

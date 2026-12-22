@@ -74,4 +74,39 @@ public sealed class SigningKeyTests : IDisposable
             Directory.Delete(_dir, true);
         }
     }
+
+    [Fact]
+    public void A_damaged_key_file_is_replaced_and_said_so()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(KeyPath, new byte[5]);
+        var log = new ListLogger();
+        _ = new SigningKey(KeyPath, null, log);
+        Assert.Contains(log.Warnings, w => w.Contains("signing.key", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_missing_key_file_is_created_without_a_warning()
+    {
+        var log = new ListLogger();
+        _ = new SigningKey(KeyPath, null, log);
+        Assert.Empty(log.Warnings);
+    }
+
+    private sealed class ListLogger : Microsoft.Extensions.Logging.ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Warning)
+            {
+                Warnings.Add(formatter(state, exception));
+            }
+        }
+    }
 }

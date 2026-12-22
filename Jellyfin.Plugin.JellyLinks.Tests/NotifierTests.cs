@@ -89,4 +89,14 @@ public class NotifierTests
         var stored = t.Store.ListEvents(new EventQuery(null, null, null, null, null)).Single().Detail;
         Assert.Equal("blocked", Msg.Parse(stored).Code);
     }
+
+    [Fact]
+    public async Task A_failing_server_language_never_fails_the_caller()
+    {
+        var sink = new FakeActivitySink();
+        var lang = new ServerLanguage(() => throw new InvalidOperationException("config not ready"));
+        var n = new Notifier(sink, new ThrowingHttp(), () => new PluginConfiguration(), NullLogger<Notifier>.Instance, language: lang);
+        await n.PublishAsync(Ev);
+        Assert.Equal("en", sink.Languages.Single());
+    }
 }

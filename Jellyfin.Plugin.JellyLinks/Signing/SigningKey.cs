@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.JellyLinks.Signing;
 
@@ -12,13 +13,16 @@ public sealed class SigningKey
 
     private readonly string _path;
     private readonly object _gate = new();
+    private readonly ILogger? _log;
     private byte[] _current;
 
     /// <param name="path">Key file.</param>
     /// <param name="legacyBase64">A key from an older configuration, imported once when no valid key file exists yet.</param>
-    public SigningKey(string path, string? legacyBase64 = null)
+    /// <param name="log">Told when a damaged key file is replaced (every link issued before stops working).</param>
+    public SigningKey(string path, string? legacyBase64 = null, ILogger? log = null)
     {
         _path = path;
+        _log = log;
         _current = Load() ?? Import(legacyBase64) ?? Generate();
     }
 
@@ -47,7 +51,13 @@ public sealed class SigningKey
         try
         {
             var key = File.ReadAllBytes(_path);
-            return key.Length >= Length ? key : null;
+            if (key.Length >= Length)
+            {
+                return key;
+            }
+
+            _log?.LogWarning("[JellyLinks] signing.key holds {Bytes} bytes instead of {Length}: it is replaced, and links issued before stop working", key.Length, Length);
+            return null;
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
