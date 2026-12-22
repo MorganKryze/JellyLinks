@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Net.Http.Headers;
 
 namespace Jellyfin.Plugin.JellyLinks.Serving;
 
@@ -21,9 +22,10 @@ public static class RangeParser
 
     /// <summary>
     /// RFC 9110 §13.1.5: a Range is honoured only while If-Range (when sent) still names this exact file; otherwise
-    /// the whole file must be sent, so a resumed download never mixes two versions.
+    /// the whole file must be sent, so a resumed download never mixes two versions. A date is trusted only while the file
+    /// keeps the size it had when the link was issued: a replaced file can keep the old date (Sonarr/Radarr "Change File Date").
     /// </summary>
-    public static bool IfRangeHolds(string? ifRange, string etag, DateTime lastWriteUtc)
+    public static bool IfRangeHolds(string? ifRange, string etag, DateTime lastWriteUtc, bool sizeAsIssued)
     {
         if (string.IsNullOrWhiteSpace(ifRange))
         {
@@ -42,8 +44,7 @@ public static class RangeParser
         }
 
         var seconds = new DateTime(lastWriteUtc.Ticks - (lastWriteUtc.Ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
-        return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
-            && date.UtcDateTime == seconds;
+        return sizeAsIssued && HeaderUtilities.TryParseDate(value, out var date) && date.UtcDateTime == seconds;
     }
 
     public static RangeRequest Parse(string? header, long size)

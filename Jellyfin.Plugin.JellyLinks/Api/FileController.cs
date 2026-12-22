@@ -72,11 +72,12 @@ public sealed class FileController : ControllerBase
         }
 
         await using var owned = file;
-        var lastWrite = System.IO.File.GetLastWriteTimeUtc(gate.Path!);
+        // read from the open handle: the file served is the file described, even if it is replaced meanwhile
+        var lastWrite = file is null ? System.IO.File.GetLastWriteTimeUtc(gate.Path!) : System.IO.File.GetLastWriteTimeUtc(file.SafeFileHandle);
         var etag = RangeParser.ETag(size, lastWrite);
         Response.Headers.ETag = etag;
         Response.Headers.LastModified = lastWrite.ToString("R", CultureInfo.InvariantCulture);
-        var wanted = RangeParser.IfRangeHolds(Request.Headers.IfRange, etag, lastWrite) ? Request.Headers.Range.ToString() : null;
+        var wanted = RangeParser.IfRangeHolds(Request.Headers.IfRange, etag, lastWrite, size == link.Size) ? Request.Headers.Range.ToString() : null;
         var range = RangeParser.Parse(wanted, size);
 
         Response.Headers.AcceptRanges = "bytes";

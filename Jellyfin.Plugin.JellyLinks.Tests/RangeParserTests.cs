@@ -61,6 +61,21 @@ public class RangeParserTests
     {
         var etag = RangeParser.ETag(1000, Written);
         var value = header?.Replace("SAME", etag);
-        Assert.Equal(holds, RangeParser.IfRangeHolds(value, etag, Written));
+        Assert.Equal(holds, RangeParser.IfRangeHolds(value, etag, Written, sizeAsIssued: true));
     }
+
+    [Fact]
+    public void A_date_is_not_trusted_once_the_file_size_changed()
+    {
+        // Sonarr/Radarr "Change File Date": an upgraded file keeps the old date, only its size tells it apart.
+        var etag = RangeParser.ETag(1000, Written);
+        Assert.False(RangeParser.IfRangeHolds("Wed, 30 Sep 2026 12:00:00 GMT", etag, Written, sizeAsIssued: false));
+        Assert.True(RangeParser.IfRangeHolds(etag, etag, Written, sizeAsIssued: false));
+    }
+
+    [Theory]
+    [InlineData("2026-09-30T12:00:00Z")]
+    [InlineData("30/09/2026 12:00:00")]
+    public void Only_an_http_date_counts_as_a_date(string header) =>
+        Assert.False(RangeParser.IfRangeHolds(header, RangeParser.ETag(1000, Written), Written, sizeAsIssued: true));
 }
