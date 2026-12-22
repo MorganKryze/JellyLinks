@@ -40,6 +40,8 @@ public class StringsTests
     [InlineData("en", 1500, "1.5 KB")]
     [InlineData("fr", 1500, "1,5 Ko")]
     [InlineData("fr", 96_400_000_000, "96,4 Go")]
+    [InlineData("en", 999_950, "1.0 MB")]
+    [InlineData("en", 999_949, "999.9 KB")]
     public void Sizes_follow_the_language(string lang, long n, string expected) => Assert.Equal(expected, Strings.Bytes(lang, n));
 
     [Fact]

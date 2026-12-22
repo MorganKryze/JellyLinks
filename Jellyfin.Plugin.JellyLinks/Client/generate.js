@@ -5,6 +5,9 @@
 
   function sizeCell(text) { return el('span', { className: 'jlNum fieldDescription', text: text }); }
 
+  /** data-k lets a re-render give the keyboard focus back to the same control. */
+  function keyed(node, key) { node.setAttribute('data-k', key); return node; }
+
   JL.openGenerate = function (rootIds) {
     var s = { allVersions: false, subs: true, expanded: false, excluded: new Set(), groups: [], preview: null,
       batch: null, pending: null, gen: 0, open: {}, error: null, loaded: false, lastAction: null };
@@ -22,7 +25,10 @@
     function load() {
       var gen = ++s.gen;
       s.batch = null; s.pending = null; s.error = null;
-      if (s.loaded) { d.content.classList.add('jlFade'); } else { d.content.replaceChildren(JL.spinner()); setFooter([]); }
+      if (s.loaded) {
+        d.content.classList.add('jlFade');
+        d.footer.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); // the tree on screen is about to change
+      } else { d.content.replaceChildren(JL.spinner()); setFooter([]); }
       JL.api('POST', 'batches/preview', request(false)).then(function (p) {
         if (gen !== s.gen) { return; }
         d.content.classList.remove('jlFade');
@@ -94,11 +100,11 @@
             JL.icon(s.expanded ? 'expand_less' : 'expand_more')]));
         if (s.expanded) {
           var chips = [
-            JL.button(t('gen.all'), 'flat', function () { JL.selectAll(s.excluded); render(); }),
-            JL.button(t('gen.none'), 'flat', function () { JL.selectNone(s.groups, s.excluded); render(); })
+            keyed(JL.button(t('gen.all'), 'flat', function () { JL.selectAll(s.excluded); render(); }), 'chip:all'),
+            keyed(JL.button(t('gen.none'), 'flat', function () { JL.selectNone(s.groups, s.excluded); render(); }), 'chip:none')
           ];
           if (s.groups.some(function (g) { return g.units.some(function (u) { return u.played; }); })) {
-            chips.push(JL.button(t('gen.unplayed'), 'flat', function () { JL.unwatchedOnly(s.groups, s.excluded); render(); }));
+            chips.push(keyed(JL.button(t('gen.unplayed'), 'flat', function () { JL.unwatchedOnly(s.groups, s.excluded); render(); }), 'chip:unplayed'));
           }
           nodes.push(el('div', { className: 'jlChips' }, chips));
           s.groups.forEach(function (g) { nodes = nodes.concat(groupRows(g)); });
@@ -107,6 +113,10 @@
       nodes.push(el('div', { className: 'jlRow' }, [el('b', { text: t('gen.selection') }), sizeCell(t('gen.total', { n: tot.files, size: JL.formatBytes(tot.bytes) }))]));
       nodes.push(el('div', { className: 'jlRow' }, [el('span', { text: t('gen.validUntil', { date: JL.formatDate(p.ExpiresAt) }) }), sizeCell(JL.quotaRemaining(p.Quota))]));
       d.content.replaceChildren.apply(d.content, nodes);
+      if (s.pending) {
+        // the batch is being made from this selection: what is shown is what will be created
+        d.content.querySelectorAll('input, button').forEach(function (n) { n.disabled = true; });
+      }
       footer(tot);
       requestAnimationFrame(function () { JL.fixMixed(d.content); });
       if (focused) {
@@ -117,8 +127,8 @@
 
     function footer(tot) {
       var off = tot.units === 0 || !!s.pending;
-      var txt = JL.button(t('gen.txt'), 'flat', function () { act(saveTxt); }, 'download');
-      var copy = JL.button(t('gen.copy'), 'submit', function () { act(copyLinks); }, 'content_copy');
+      var txt = keyed(JL.button(t('gen.txt'), 'flat', function () { act(saveTxt); }, 'download'), 'f:txt');
+      var copy = keyed(JL.button(t('gen.copy'), 'submit', function () { act(copyLinks); }, 'content_copy'), 'f:copy');
       txt.disabled = off;
       copy.disabled = off;
       setFooter(tot.units === 0 ? [el('span', { className: 'fieldDescription jlHint', text: t('err.empty') }), txt, copy] : [txt, copy]);

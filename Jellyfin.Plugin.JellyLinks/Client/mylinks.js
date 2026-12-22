@@ -52,7 +52,7 @@
 
     function card(b) {
       var v = JL.batchView(b), isOpen = !!open[b.Id];
-      var head = el('button', { type: 'button', className: 'jlCardHead', attrs: { 'aria-expanded': String(isOpen) },
+      var head = el('button', { type: 'button', className: 'jlCardHead', attrs: { 'aria-expanded': String(isOpen), 'data-k': 'head:' + b.Id },
         on: { click: function () { open[b.Id] = !isOpen; render(); } } },
         [el('span', { className: 'jlTitle jlEllipsis', text: v.title }), JL.icon(isOpen ? 'expand_less' : 'expand_more')]);
       var state = v.icon
@@ -63,7 +63,10 @@
       nodes.push(el('div', null, [state]));
       if (v.actions.length) {
         nodes.push(el('div', { className: 'jlActions' }, v.actions.map(function (a) {
-          return JL.button(t('act.' + a), 'flat', function () { act(a, b); }, ICONS[a]);
+          var btn = JL.button(t('act.' + a), 'flat', function () { act(a, b); }, ICONS[a]);
+          btn.setAttribute('data-k', a + ':' + b.Id);
+          btn.disabled = busy && a !== 'copy'; // one change at a time: a confirmed action is never dropped
+          return btn;
         })));
       }
       if (isOpen) { nodes.push(files(b)); }
@@ -73,7 +76,9 @@
     function section(name, list) {
       var nodes = list.slice(0, shown[name]).map(card);
       if (list.length > shown[name]) {
-        nodes.push(JL.button(t('mine.more'), 'flat', function () { shown[name] += PAGE; render(); }, 'expand_more'));
+        var more = JL.button(t('mine.more'), 'flat', function () { shown[name] += PAGE; render(); }, 'expand_more');
+        more.setAttribute('data-k', 'more:' + name);
+        nodes.push(more);
       }
       return nodes;
     }
@@ -87,7 +92,16 @@
       ]);
     }
 
+    // A re-render rebuilds the list: keep the keyboard focus on the same control when it is still there.
     function render() {
+      var active0 = document.activeElement;
+      var focused = active0 && d.dialog.contains(active0) ? active0.getAttribute('data-k') : null;
+      draw();
+      var back = focused && d.dialog.querySelector('[data-k="' + CSS.escape(focused) + '"]');
+      if (back && !back.disabled) { back.focus(); }
+    }
+
+    function draw() {
       var nodes = [], q = quota();
       if (q) { nodes.push(q); }
       if (!data.batches.length) {
@@ -103,7 +117,7 @@
         nodes = nodes.concat(section('active', active));
       }
       if (history.length) {
-        nodes.push(el('button', { type: 'button', className: 'jlDisclose jlSection', attrs: { 'aria-expanded': String(historyOpen) },
+        nodes.push(el('button', { type: 'button', className: 'jlDisclose jlSection', attrs: { 'aria-expanded': String(historyOpen), 'data-k': 'history' },
           on: { click: function () { historyOpen = !historyOpen; render(); } } },
           [el('span', { text: t('mine.history') + ' (' + history.length + ')' }), JL.icon(historyOpen ? 'expand_less' : 'expand_more')]));
         if (historyOpen) { nodes = nodes.concat(section('history', history)); }
@@ -125,6 +139,7 @@
         });
         return;
       }
+      if (busy) { return; }
       if (a === 'revoke') {
         JL.confirm({ title: t('mine.revokeQ', { title: JL.batchTitle(b) }), text: t('mine.revokeText'), ok: t('act.revoke'), danger: true })
           .then(function (yes) { if (yes) { post(a, b); } });
@@ -137,18 +152,23 @@
     function post(a, b) {
       if (busy) { return; }
       busy = true;
+      render();
       JL.api('POST', 'batches/' + b.Id + '/' + a).then(function (fresh) {
         busy = false;
         if (a === 'revoke') {
           b.State = 'revoked';
           b.Links.forEach(function (l) { l.Url = ''; });
+          // the last active batch gone: show where it went instead of a lone collapsed History
+          if (!data.batches.some(function (x) { return x.State === 'active'; })) { historyOpen = true; }
           JL.toast(t('mine.revoked'));
         } else {
           data.batches.unshift(fresh);
           JL.toast(t('mine.regenerated'));
         }
         render();
-      }, function (err) { busy = false; JL.toast(JL.errorText(err)); });
+        // the quota moves with every new or revoked batch
+        JL.api('GET', 'batches/quota').then(function (q) { data.quota = q; render(); }, function () {});
+      }, function (err) { busy = false; render(); JL.toast(JL.errorText(err)); });
     }
 
     load();

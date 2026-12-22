@@ -46,7 +46,7 @@
 
   JL.formatBytes = function (n) {
     var units = JL.raw('units') || ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
-    while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+    while (n >= 999.95 && i < units.length - 1) { n /= 1000; i++; } // 999.95 KB would print as "1000.0 KB"
     return (i === 0 ? String(n) : intl(function (loc) { return n.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); })) + ' ' + units[i];
   };
 
@@ -64,7 +64,7 @@
 
   JL.formatDuration = function (s) {
     if (s < 60) { return s + ' s'; }
-    if (s < 3600) { return Math.round(s / 60) + ' min'; }
+    if (Math.round(s / 60) < 60) { return Math.round(s / 60) + ' min'; }
     return intl(function (loc) { return (s / 3600).toLocaleString(loc, { maximumFractionDigits: 1 }); }) + ' h';
   };
 

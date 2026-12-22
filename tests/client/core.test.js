@@ -30,6 +30,23 @@ test('sizes follow the language', () => {
   });
 });
 
+test('a size that rounds up to 1000 moves to the next unit', () => {
+  en(() => {
+    assert.equal(JL.formatBytes(999_950), '1.0 MB');
+    assert.equal(JL.formatBytes(999_949), '999.9 KB');
+    assert.equal(JL.formatBytes(1000), '1.0 KB');
+  });
+});
+
+test('a duration that rounds to 60 minutes reads as an hour', () => {
+  en(() => {
+    assert.equal(JL.formatDuration(59), '59 s');
+    assert.equal(JL.formatDuration(3569), '59 min');
+    assert.equal(JL.formatDuration(3570), '1 h');
+    assert.equal(JL.formatDuration(5400), '1.5 h');
+  });
+});
+
 test('dates follow the language', () => {
   en(() => { assert.equal(JL.formatDate(1791288000), 'Oct 6, 2026'); assert.equal(JL.formatDay(1791288000), 'Oct 6'); });
   fr(() => { assert.equal(JL.formatDate(1791288000), '6 oct. 2026'); assert.equal(JL.formatDay(1791288000), '6 oct.'); });

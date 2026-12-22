@@ -40,7 +40,7 @@ public static partial class Strings
         var culture = CultureInfo.GetCultureInfo(lang == "fr" ? "fr-FR" : "en-US");
         double value = n;
         var i = 0;
-        while (value >= 1000 && i < units.GetArrayLength() - 1)
+        while (value >= 999.95 && i < units.GetArrayLength() - 1) // 999.95 KB would print as "1000.0 KB"
         {
             value /= 1000;
             i++;

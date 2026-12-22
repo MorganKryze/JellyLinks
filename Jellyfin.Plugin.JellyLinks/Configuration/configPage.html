@@ -334,6 +334,8 @@
       tip.hidden = false;
     }
     function hideTip() { if (pinned === null) { tip.hidden = true; } }
+    // hovering or focusing a day previews it, unless a day is pinned; a day without volume shows nothing
+    function preview(d0, list, x) { if (pinned !== null) { return; } if (list.length) { showTip(d0, list, x); } else { tip.hidden = true; } }
     for (var i = 0; i < span; i++) {
       (function (i) {
         var d0 = first + i, x = padL + i * bw, list = parts(d0), y = padT + plotH;
@@ -346,11 +348,14 @@
           r.style.fill = p.color;
           g.appendChild(r);
         });
-        g.addEventListener('mouseenter', function () { if (list.length) { showTip(d0, list, x); } });
+        g.addEventListener('mouseenter', function () { preview(d0, list, x); });
         g.addEventListener('mouseleave', hideTip);
-        g.addEventListener('focus', function () { if (list.length) { showTip(d0, list, x); } });
+        g.addEventListener('focus', function () { preview(d0, list, x); });
         g.addEventListener('blur', hideTip);
-        g.addEventListener('click', function () { pinned = pinned === d0 ? null : d0; if (pinned === null) { tip.hidden = true; } else if (list.length) { showTip(d0, list, x); } });
+        g.addEventListener('click', function () {
+          pinned = pinned === d0 || !list.length ? null : d0;
+          if (pinned === null) { tip.hidden = true; } else { showTip(d0, list, x); }
+        });
         chartSvg.appendChild(g);
         if ((span - 1 - i) % 7 === 0) {
           var last = i === span - 1;
@@ -584,10 +589,13 @@
   }
 
   function readSettings() {
+    // quota off: its greyed-out fields keep the saved values, so they can never raise an error the admin cannot edit
+    var q = $('jl-s-qon').checked;
     return {
-      LinkValidityDays: Number($('jl-s-validity').value), IpLimit: Number($('jl-s-iplimit').value), QuotaEnabled: $('jl-s-qon').checked,
-      QuotaVolumeBytes: Math.round(Number($('jl-s-qvol').value) * 1e9), QuotaPeriodDays: Number($('jl-s-qdays').value),
-      QuotaMaxActiveBatches: Number($('jl-s-qmax').value), RetentionDays: Number($('jl-s-ret').value), WebhookUrl: $('jl-s-hook').value.trim(),
+      LinkValidityDays: Number($('jl-s-validity').value), IpLimit: Number($('jl-s-iplimit').value), QuotaEnabled: q,
+      QuotaVolumeBytes: q ? Math.round(Number($('jl-s-qvol').value) * 1e9) : globals.QuotaVolumeBytes,
+      QuotaPeriodDays: q ? Number($('jl-s-qdays').value) : globals.QuotaPeriodDays,
+      QuotaMaxActiveBatches: q ? Number($('jl-s-qmax').value) : globals.QuotaMaxActiveBatches, RetentionDays: Number($('jl-s-ret').value), WebhookUrl: $('jl-s-hook').value.trim(),
       WebhookFormat: $('jl-s-fmt').value, NotifyBatchBlocked: $('jl-s-n-blocked').checked, NotifyNewIp: $('jl-s-n-ip').checked,
       NotifyQuotaReached: $('jl-s-n-quota').checked, NotifyBatchCompleted: $('jl-s-n-done').checked, PublicBaseUrl: $('jl-s-public').value.trim()
     };
