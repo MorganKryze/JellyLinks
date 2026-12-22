@@ -59,7 +59,7 @@ public sealed partial class LinkStore
             SELECT * FROM ({BatchRowSql}
               WHERE ($since IS NULL OR b.created_at >= $since)
                 AND ($user IS NULL OR b.user_id = $user)
-                AND ($like IS NULL OR b.label LIKE $like ESCAPE '\' OR b.scope LIKE $like ESCAPE '\'
+                AND ($like IS NULL OR {BatchMatches}
                      OR b.user_id IN (SELECT value FROM json_each($uids))
                      OR EXISTS (SELECT 1 FROM batch_ips i WHERE i.batch_id = b.id AND i.ip LIKE $like ESCAPE '\')))
             WHERE ($state IS NULL OR state = $state)

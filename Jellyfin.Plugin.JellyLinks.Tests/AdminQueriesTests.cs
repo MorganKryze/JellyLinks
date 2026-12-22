@@ -123,4 +123,58 @@ public class AdminQueriesTests
         Assert.Equal(BatchStates.Revoked, t.Store.GetBatch(blocked)!.State);
         Assert.Equal(BatchStates.Active, t.Store.GetBatch(lapsed)!.State);
     }
+
+    [Theory]
+    [InlineData("amelie")]
+    [InlineData("AMÉLIE")]
+    [InlineData("Amélie")]
+    public void Search_ignores_accents_and_case(string text)
+    {
+        using var t = new TempStore();
+        var id = Batch(t, Alice, "Le Fabuleux Destin d'Amélie Poulain", Now - Day, Now + Day, 10);
+        Batch(t, Alice, "Dune", Now - Day, Now + Day, 10);
+        Assert.Equal(new[] { id }, t.Store.SearchBatches(new BatchQuery(text, null, null, null, null), Now).Select(r => r.Id));
+    }
+
+    [Fact]
+    public void Search_in_the_scope_matches_titles_not_field_names()
+    {
+        using var t = new TempStore();
+        var scope = new BatchScope(new[] { new ScopeTitle("Élite", new[] { new ScopeSeason(1, new[] { 1 }) }) });
+        var id = t.Store.CreateBatch(Alice, Now - Day, Now + Day, "batch", TempStore.AnySelection(Guid.NewGuid()),
+            new[] { TempStore.Video(Guid.NewGuid(), "e.mkv", 10) }, scope);
+
+        Assert.Equal(new[] { id }, t.Store.SearchBatches(new BatchQuery("elite", null, null, null, null), Now).Select(r => r.Id));
+        Assert.Empty(t.Store.SearchBatches(new BatchQuery("name", null, null, null, null), Now));
+        Assert.Empty(t.Store.SearchBatches(new BatchQuery("seasons", null, null, null, null), Now));
+    }
+
+    [Fact]
+    public void Activity_search_matches_values_without_accents_and_never_field_names()
+    {
+        using var t = new TempStore();
+        var b = Batch(t, Alice, "Léon", Now - Day, Now + Day, 10);
+        t.Store.AddEvent(Now, "NewIp", Alice, b, Jellyfin.Plugin.JellyLinks.I18n.Msg.Of("new_ip", ("ip", "198.51.100.7"), ("n", 1), ("limit", 3)).Serialize());
+
+        Assert.Single(t.Store.ListEvents(new EventQuery("leon", null, null, null, null)));
+        Assert.Single(t.Store.ListEvents(new EventQuery("198.51.100", null, null, null, null)));
+        Assert.Empty(t.Store.ListEvents(new EventQuery("limit", null, null, null, null)));
+        Assert.Empty(t.Store.ListEvents(new EventQuery("new_ip", null, null, null, null)));
+    }
+
+    [Theory]
+    [InlineData("Héloïse", "heloise", true)]
+    [InlineData("ÉLODIE", "élo", true)]
+    [InlineData("Camille", "bob", false)]
+    public void Text_search_folds_accents_and_case(string haystack, string text, bool expected) =>
+        Assert.Equal(expected, TextSearch.Matches(haystack, text));
+
+    [Fact]
+    public void Activity_search_reads_plain_text_rows_from_0_2()
+    {
+        using var t = new TempStore();
+        t.Store.AddEvent(Now, "BatchBlocked", Alice, null, "4 adresses distinctes pour Brûlé (limite 3)");
+        Assert.Single(t.Store.ListEvents(new EventQuery("brule", null, null, null, null)));
+        Assert.Empty(t.Store.ListEvents(new EventQuery("dune", null, null, null, null)));
+    }
 }

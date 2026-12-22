@@ -453,13 +453,16 @@ public sealed partial class LinkStore
             ("$a", at), ("$k", kind), ("$u", userId.ToString()), ("$b", (object?)batchId ?? DBNull.Value), ("$d", detail));
 
     public IReadOnlyList<EventRow> ListEvents(EventQuery q) =>
-        Query("""
+        Query($"""
             SELECT e.id, e.at, e.kind, e.user_id, e.batch_id, b.label, e.detail, b.scope
             FROM events e LEFT JOIN batches b ON b.id = e.batch_id
             WHERE ($kind IS NULL OR e.kind = $kind)
               AND ($user IS NULL OR e.user_id = $user)
               AND ($since IS NULL OR e.at >= $since)
-              AND ($like IS NULL OR e.detail LIKE $like ESCAPE '\' OR b.label LIKE $like ESCAPE '\' OR b.scope LIKE $like ESCAPE '\'
+              AND ($like IS NULL OR {BatchMatches}
+                   OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(e.detail) THEN e.detail ELSE json_object() END, '$.a') a
+                              WHERE jl_fold(a.value) LIKE $like ESCAPE '\')
+                   OR (NOT json_valid(e.detail) AND jl_fold(e.detail) LIKE $like ESCAPE '\')
                    OR e.user_id IN (SELECT value FROM json_each($uids)))
             ORDER BY e.at DESC, e.id DESC LIMIT $limit;
             """,
@@ -472,11 +475,17 @@ public sealed partial class LinkStore
     public int MaxOverridePeriodDays() =>
         Convert.ToInt32(Scalar("SELECT COALESCE(MAX(period_days), 0) FROM quota_overrides;"), CultureInfo.InvariantCulture);
 
-    /// <summary>"%text%" with LIKE wildcards escaped, or null for an empty search.</summary>
+    /// <summary>"%text%" folded (no accents, lower case) with LIKE wildcards escaped, or null for an empty search.</summary>
     internal static string? Like(string? text) =>
         string.IsNullOrWhiteSpace(text)
             ? null
-            : "%" + text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            : "%" + TextSearch.Fold(text.Trim()).Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    /// <summary>SQL: the batch's label or one of its titles matches $like (titles read from the JSON, never its field names).</summary>
+    internal const string BatchMatches = """
+        (jl_fold(b.label) LIKE $like ESCAPE '\'
+         OR EXISTS (SELECT 1 FROM json_each(b.scope, '$.Titles') t WHERE jl_fold(json_extract(t.value, '$.Name')) LIKE $like ESCAPE '\'))
+        """;
 
     internal static string Ids(IReadOnlyList<Guid>? ids) =>
         JsonSerializer.Serialize((ids ?? Array.Empty<Guid>()).Select(i => i.ToString()));
@@ -518,6 +527,7 @@ public sealed partial class LinkStore
         using var cmd = c.CreateCommand();
         cmd.CommandText = "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;";
         cmd.ExecuteNonQuery();
+        c.CreateFunction("jl_fold", (string? text) => TextSearch.Fold(text), isDeterministic: true);
         return c;
     }
 

@@ -76,7 +76,7 @@ public sealed class AdminController : ControllerBase
 
     private IReadOnlyList<Guid>? UsersMatching(string? text, Dictionary<Guid, string> names) =>
         string.IsNullOrWhiteSpace(text) ? null
-            : names.Where(kv => kv.Value.Contains(text.Trim(), StringComparison.CurrentCultureIgnoreCase)).Select(kv => kv.Key).ToList();
+            : names.Where(kv => TextSearch.Matches(kv.Value, text)).Select(kv => kv.Key).ToList();
 
     private long? Since(int? days) => days is > 0 ? Now - (days.Value * 86_400L) : null;
 
@@ -208,9 +208,8 @@ public sealed class AdminController : ControllerBase
                 var detail = Msg.Of("session", ("file", s.FileName), ("ip", s.Ip), ("ua", s.UserAgent),
                     ("coveredBytes", s.CoveredBytes), ("sizeBytes", s.Size), ("status", s.Status));
                 var haystack = $"{s.FileName} {s.Ip} {s.UserAgent} {s.Status}";
-                if (string.IsNullOrWhiteSpace(q) || haystack.Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase)
-                    || b.Label.Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase)
-                    || NameOf(names, b.UserId).Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                if (TextSearch.Matches(haystack, q) || TextSearch.Matches(BatchScope.Display(b.Label, b.Scope), q)
+                    || TextSearch.Matches(NameOf(names, b.UserId), q))
                 {
                     entries.Add(new ActivityEntry(s.LastAt, "Session", b.UserId, NameOf(names, b.UserId), b.Id,
                         BatchScope.Display(b.Label, b.Scope), b.Scope, detail));
