@@ -54,28 +54,20 @@ public class RangeParserTests
     [InlineData("SAME", true)]
     [InlineData("\"other\"", false)]
     [InlineData("W/SAME", false)]
-    [InlineData("Wed, 30 Sep 2026 12:00:00 GMT", true)]
+    [InlineData("Wed, 30 Sep 2026 12:00:00 GMT", false)]
     [InlineData("Wed, 30 Sep 2026 12:00:01 GMT", false)]
     [InlineData("not a date", false)]
     public void If_range_honours_the_range_only_for_the_same_file(string? header, bool holds)
     {
         var etag = RangeParser.ETag(1000, Written);
         var value = header?.Replace("SAME", etag);
-        Assert.Equal(holds, RangeParser.IfRangeHolds(value, etag, Written, sizeAsIssued: true));
-    }
-
-    [Fact]
-    public void A_date_is_not_trusted_once_the_file_size_changed()
-    {
-        // Sonarr/Radarr "Change File Date": an upgraded file keeps the old date, only its size tells it apart.
-        var etag = RangeParser.ETag(1000, Written);
-        Assert.False(RangeParser.IfRangeHolds("Wed, 30 Sep 2026 12:00:00 GMT", etag, Written, sizeAsIssued: false));
-        Assert.True(RangeParser.IfRangeHolds(etag, etag, Written, sizeAsIssued: false));
+        Assert.Equal(holds, RangeParser.IfRangeHolds(value, etag));
     }
 
     [Theory]
+    [InlineData("Wed, 30 Sep 2026 12:00:00 GMT")]
     [InlineData("2026-09-30T12:00:00Z")]
-    [InlineData("30/09/2026 12:00:00")]
-    public void Only_an_http_date_counts_as_a_date(string header) =>
-        Assert.False(RangeParser.IfRangeHolds(header, RangeParser.ETag(1000, Written), Written, sizeAsIssued: true));
+    public void A_date_never_resumes_a_download(string header) =>
+        // Sonarr/Radarr "Change File Date": a replaced file can keep the old date, so a date proves nothing.
+        Assert.False(RangeParser.IfRangeHolds(header, RangeParser.ETag(1000, Written)));
 }

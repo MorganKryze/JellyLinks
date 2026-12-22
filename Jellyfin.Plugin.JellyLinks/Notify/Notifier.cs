@@ -61,7 +61,7 @@ public sealed class Notifier
             return;
         }
 
-        var lang = Language();
+        var lang = _language.Current;
         try
         {
             await _sink.WriteAsync(e, lang).ConfigureAwait(false);
@@ -75,24 +75,10 @@ public sealed class Notifier
         _ = SendWebhookAsync(e, lang);
     }
 
-    /// <summary>The server's display language; English when it cannot be read, so an alert is never lost to it.</summary>
-    private string Language()
-    {
-        try
-        {
-            return _language.Current;
-        }
-        catch (Exception ex)
-        {
-            _log.LogWarning(ex, "[JellyLinks] could not read the server language: alerts are written in English");
-            return "en";
-        }
-    }
-
     /// <summary>Sends a sample alert with the given address and format, and says what happened (the "test" button).</summary>
     public async Task<(bool Ok, Msg Result)> TestWebhookAsync(string url, string format)
     {
-        var lang = Language();
+        var lang = _language.Current;
         var probe = new PluginConfiguration { WebhookUrl = url, WebhookFormat = format, NotifyBatchBlocked = true };
         var e = new LinkEvent(EventKind.BatchBlocked, Guid.Empty, "test", Strings.T(lang, "hook.testLabel"), 0, Msg.Of("hook_test"));
         try

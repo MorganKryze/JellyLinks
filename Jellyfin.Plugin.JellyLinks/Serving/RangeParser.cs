@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.Net.Http.Headers;
 
 namespace Jellyfin.Plugin.JellyLinks.Serving;
 
@@ -22,30 +21,11 @@ public static class RangeParser
 
     /// <summary>
     /// RFC 9110 §13.1.5: a Range is honoured only while If-Range (when sent) still names this exact file; otherwise
-    /// the whole file must be sent, so a resumed download never mixes two versions. A date is trusted only while the file
-    /// keeps the size it had when the link was issued: a replaced file can keep the old date (Sonarr/Radarr "Change File Date").
+    /// the whole file must be sent, so a resumed download never mixes two versions. Only the strong ETag counts: a date
+    /// proves nothing here, since Sonarr and Radarr can give a replaced file the old date ("Change File Date").
     /// </summary>
-    public static bool IfRangeHolds(string? ifRange, string etag, DateTime lastWriteUtc, bool sizeAsIssued)
-    {
-        if (string.IsNullOrWhiteSpace(ifRange))
-        {
-            return true;
-        }
-
-        var value = ifRange.Trim();
-        if (value.StartsWith('"'))
-        {
-            return string.Equals(value, etag, StringComparison.Ordinal);
-        }
-
-        if (value.StartsWith("W/", StringComparison.Ordinal))
-        {
-            return false; // a weak validator never satisfies If-Range
-        }
-
-        var seconds = new DateTime(lastWriteUtc.Ticks - (lastWriteUtc.Ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
-        return sizeAsIssued && HeaderUtilities.TryParseDate(value, out var date) && date.UtcDateTime == seconds;
-    }
+    public static bool IfRangeHolds(string? ifRange, string etag) =>
+        string.IsNullOrWhiteSpace(ifRange) || string.Equals(ifRange.Trim(), etag, StringComparison.Ordinal);
 
     public static RangeRequest Parse(string? header, long size)
     {

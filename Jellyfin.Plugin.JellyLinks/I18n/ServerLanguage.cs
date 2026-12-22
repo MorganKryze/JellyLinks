@@ -7,5 +7,19 @@ public sealed class ServerLanguage
 
     public ServerLanguage(Func<string?> culture) => _culture = culture;
 
-    public string Current => Strings.Lang(_culture());
+    /// <summary>"fr" or "en"; English when the server configuration cannot be read, so no message is ever lost to it.</summary>
+    public string Current
+    {
+        get
+        {
+            try
+            {
+                return Strings.Lang(_culture());
+            }
+            catch (Exception)
+            {
+                return "en";
+            }
+        }
+    }
 }

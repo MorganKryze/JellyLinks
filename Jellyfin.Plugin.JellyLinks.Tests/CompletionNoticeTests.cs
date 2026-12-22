@@ -53,6 +53,23 @@ public class CompletionNoticeTests
     }
 
     [Fact]
+    public async Task An_unreadable_server_language_still_announces_the_batch()
+    {
+        using var t = new TempStore();
+        var sink = new FakeActivitySink();
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(Now));
+        var broken = new ServerLanguage(() => throw new InvalidOperationException("config not ready"));
+        var notifier = new Notifier(sink, new NoHttp(), () => new PluginConfiguration(), NullLogger<Notifier>.Instance, t.Store, clock, broken);
+        var notice = new CompletionNotice(t.Store, notifier, new FakeLibraryGateway(), broken, clock);
+        var id = Batch(t, 2, Now);
+
+        await notice.SendIfDueAsync(id);
+
+        Assert.Equal(1, Completed(sink));
+        Assert.True(t.Store.GetBatch(id)!.CompletedNotified);
+    }
+
+    [Fact]
     public async Task A_partly_received_batch_is_not_announced()
     {
         using var t = new TempStore();

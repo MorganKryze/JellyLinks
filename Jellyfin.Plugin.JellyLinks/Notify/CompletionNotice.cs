@@ -28,13 +28,18 @@ public sealed class CompletionNotice
     public async Task SendIfDueAsync(long batchId)
     {
         var batch = _store.GetBatch(batchId);
-        if (batch is null || batch.CompletedNotified || !_store.AllLinksComplete(batchId) || !_store.MarkCompletedNotified(batchId))
+        if (batch is null || batch.CompletedNotified || !_store.AllLinksComplete(batchId))
         {
             return;
         }
 
-        await _notifier.PublishAsync(new LinkEvent(EventKind.BatchCompleted, batch.UserId, _library.UserName(batch.UserId),
-            BatchScope.Now(batch, _language.Current), batch.Id, Msg.Of("completed", ("n", _store.GetLinks(batchId).Count)))).ConfigureAwait(false);
+        // Built before the flag flips: if building fails, the batch stays pending and maintenance retries it.
+        var e = new LinkEvent(EventKind.BatchCompleted, batch.UserId, _library.UserName(batch.UserId),
+            BatchScope.Now(batch, _language.Current), batch.Id, Msg.Of("completed", ("n", _store.GetLinks(batchId).Count)));
+        if (_store.MarkCompletedNotified(batchId))
+        {
+            await _notifier.PublishAsync(e).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Sends the alerts a broken download left behind (the copy failed after the last byte). Returns how many.</summary>
