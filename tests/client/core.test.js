@@ -47,6 +47,14 @@ test('a duration that rounds to 60 minutes reads as an hour', () => {
   });
 });
 
+test('a whole-number field refuses a decimal before anything is sent', () => {
+  const errs = JL.wholeNumberErrors([['LinkValidityDays', '3.5'], ['IpLimit', '3'], ['RetentionDays', ''], ['QuotaPeriodDays', '1e2'], ['QuotaMaxActiveBatches', ' 7 ']]);
+  assert.deepEqual(errs.map((e) => e.Field), ['LinkValidityDays', 'QuotaPeriodDays']);
+  assert.equal(errs[0].Error.Code, 'integer');
+  en(() => assert.equal(JL.msgText(errs[0].Error, 'val.'), 'Enter a whole number.'));
+  fr(() => assert.equal(JL.msgText(errs[0].Error, 'val.'), 'Saisissez un nombre entier.'));
+});
+
 test('dates follow the language', () => {
   en(() => { assert.equal(JL.formatDate(1791288000), 'Oct 6, 2026'); assert.equal(JL.formatDay(1791288000), 'Oct 6'); });
   fr(() => { assert.equal(JL.formatDate(1791288000), '6 oct. 2026'); assert.equal(JL.formatDay(1791288000), '6 oct.'); });

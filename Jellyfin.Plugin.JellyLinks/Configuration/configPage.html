@@ -557,6 +557,8 @@
     buttons.push(JL.button(t('cancel'), 'cancel', d.close));
     buttons.push(JL.button(t('user.save'), 'submit', function () {
       clearFieldErrors(d.content);
+      var whole = JL.wholeNumberErrors([['PeriodDays', days.input.value], ['MaxActiveBatches', max.input.value]]);
+      if (whole.length) { fieldErrors(whole, d.content); return; }
       api('PUT', 'users/' + u.Id + '/quota', {
         VolumeBytes: vol.input.value === '' ? g.QuotaVolumeBytes : Math.round(Number(vol.input.value) * 1e9),
         PeriodDays: days.input.value === '' ? g.QuotaPeriodDays : Number(days.input.value),
@@ -645,6 +647,15 @@
       var form = $('jl-settings');
       clearFieldErrors(form);
       $('jl-s-errors').hidden = true;
+      var whole = JL.wholeNumberErrors([['LinkValidityDays', $('jl-s-validity').value], ['IpLimit', $('jl-s-iplimit').value],
+        ['QuotaPeriodDays', $('jl-s-qon').checked ? $('jl-s-qdays').value : ''], ['QuotaMaxActiveBatches', $('jl-s-qon').checked ? $('jl-s-qmax').value : ''],
+        ['RetentionDays', $('jl-s-ret').value]]);
+      if (whole.length) {
+        fieldErrors(whole, form);
+        $('jl-s-errors').textContent = t('set.fix');
+        $('jl-s-errors').hidden = false;
+        return;
+      }
       var body = readSettings();
       api('POST', 'settings', body).then(function () {
         globals = body;

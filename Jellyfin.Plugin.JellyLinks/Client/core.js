@@ -258,6 +258,12 @@
   };
 
   /** A coded server message ({ Code, Args }) in the reader's language: *Bytes as sizes, a limit of 0 as ∞, 0.2.x text as is. */
+  /** [[field, typed value], …] → { Field, Error } for each value that is not a whole number (empty is left to the server). */
+  JL.wholeNumberErrors = function (fields) {
+    return fields.filter(function (f) { var v = String(f[1]).trim(); return v !== '' && !/^-?\d+$/.test(v); })
+      .map(function (f) { return { Field: f[0], Error: { Code: 'integer', Args: {} } }; });
+  };
+
   JL.msgText = function (msg, prefix) {
     if (!msg) { return ''; }
     var src = msg.Args || {}, a = {};
