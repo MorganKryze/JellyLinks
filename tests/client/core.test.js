@@ -55,6 +55,12 @@ test('a whole-number field refuses a decimal before anything is sent', () => {
   fr(() => assert.equal(JL.msgText(errs[0].Error, 'val.'), 'Saisissez un nombre entier.'));
 });
 
+test('a required whole-number field refuses an empty value', () => {
+  const errs = JL.wholeNumberErrors([['IpLimit', ''], ['RetentionDays', '90'], ['LinkValidityDays', '  ']], true);
+  assert.deepEqual(errs.map((e) => [e.Field, e.Error.Code]), [['IpLimit', 'required'], ['LinkValidityDays', 'required']]);
+  assert.deepEqual(JL.wholeNumberErrors([['PeriodDays', '']]), []); // optional: empty means the default
+});
+
 test('dates follow the language', () => {
   en(() => { assert.equal(JL.formatDate(1791288000), 'Oct 6, 2026'); assert.equal(JL.formatDay(1791288000), 'Oct 6'); });
   fr(() => { assert.equal(JL.formatDate(1791288000), '6 oct. 2026'); assert.equal(JL.formatDay(1791288000), '6 oct.'); });

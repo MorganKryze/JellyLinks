@@ -149,7 +149,9 @@
 
   /** The client core (dictionary, formats, theme, dialogs), served by the plugin: this page works without JavaScript Injector. */
   function loadCore() {
-    if (window.JellyLinks && window.JellyLinks.t && window.JellyLinks.STRINGS) { return Promise.resolve(window.JellyLinks); }
+    // A core injected before a plugin update can be older than this page: reload it when it lacks what the page uses.
+    var jl = window.JellyLinks;
+    if (jl && jl.t && jl.STRINGS && jl.wholeNumberErrors) { return Promise.resolve(jl); }
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = ApiClient.getUrl('JellyLinks/client/core.js');
@@ -647,9 +649,15 @@
       var form = $('jl-settings');
       clearFieldErrors(form);
       $('jl-s-errors').hidden = true;
-      var whole = JL.wholeNumberErrors([['LinkValidityDays', $('jl-s-validity').value], ['IpLimit', $('jl-s-iplimit').value],
-        ['QuotaPeriodDays', $('jl-s-qon').checked ? $('jl-s-qdays').value : ''], ['QuotaMaxActiveBatches', $('jl-s-qon').checked ? $('jl-s-qmax').value : ''],
-        ['RetentionDays', $('jl-s-ret').value]]);
+      // a number input reads "" for text it cannot parse ("2,5"): report that as not a whole number, not as empty
+      var typed = function (id) { var i = $(id); return i.validity && i.validity.badInput ? '?' : i.value; };
+      var numbers = [['LinkValidityDays', typed('jl-s-validity')], ['IpLimit', typed('jl-s-iplimit')], ['RetentionDays', typed('jl-s-ret')]];
+      if ($('jl-s-qon').checked) { numbers.push(['QuotaPeriodDays', typed('jl-s-qdays')], ['QuotaMaxActiveBatches', typed('jl-s-qmax')]); }
+      var whole = JL.wholeNumberErrors(numbers, true);
+      var vol = $('jl-s-qvol');
+      if ($('jl-s-qon').checked && (vol.value.trim() === '' || (vol.validity && vol.validity.badInput) || !isFinite(Number(vol.value)))) {
+        whole.push({ Field: 'QuotaVolumeBytes', Error: { Code: vol.value.trim() === '' && !(vol.validity && vol.validity.badInput) ? 'required' : 'number', Args: {} } });
+      }
       if (whole.length) {
         fieldErrors(whole, form);
         $('jl-s-errors').textContent = t('set.fix');

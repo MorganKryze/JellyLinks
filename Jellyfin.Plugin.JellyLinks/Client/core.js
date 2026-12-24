@@ -258,10 +258,16 @@
   };
 
   /** A coded server message ({ Code, Args }) in the reader's language: *Bytes as sizes, a limit of 0 as ∞, 0.2.x text as is. */
-  /** [[field, typed value], …] → { Field, Error } for each value that is not a whole number (empty is left to the server). */
-  JL.wholeNumberErrors = function (fields) {
-    return fields.filter(function (f) { var v = String(f[1]).trim(); return v !== '' && !/^-?\d+$/.test(v); })
-      .map(function (f) { return { Field: f[0], Error: { Code: 'integer', Args: {} } }; });
+  /**
+   * [[field, typed value], …] → { Field, Error } for each value that is not a whole number. Empty is an error when
+   * required (a cleared field must never read as 0), and means "the default" otherwise.
+   */
+  JL.wholeNumberErrors = function (fields, required) {
+    return fields.map(function (f) {
+      var v = String(f[1]).trim();
+      var code = v === '' ? (required ? 'required' : null) : (/^-?\d+$/.test(v) ? null : 'integer');
+      return code && { Field: f[0], Error: { Code: code, Args: {} } };
+    }).filter(Boolean);
   };
 
   JL.msgText = function (msg, prefix) {
